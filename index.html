@@ -1,0 +1,563 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>幸福の旅</title>
+  <style>
+    body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,Helvetica,Arial,"Hiragino Kaku Gothic ProN","Hiragino Sans",Meiryo,"Noto Sans JP",sans-serif;color:#111827;background:#fff}
+    *,*::before,*::after{box-sizing:border-box}
+    .container{max-width:1000px;margin:auto;padding:24px}
+    h1{font-size:26px;font-weight:800;margin:0 0 6px}
+    h2{font-size:18px;margin:16px 0 8px}
+    .small{color:#6b7280;font-size:13px}
+    .progress{height:8px;background:#f3f4f6;border-radius:999px;overflow:hidden;margin-top:12px}
+    .bar{height:100%;background:#000;width:0}
+    .btn{padding:10px 16px;border-radius:16px;border:1px solid #d1d5db;background:#fff;cursor:pointer}
+    .btn.primary{background:#000;color:#fff;border-color:#000}
+    .btn[disabled]{opacity:.4;cursor:not-allowed}
+    .grid{display:grid;gap:12px}
+    .grid-2{grid-template-columns:repeat(2,minmax(0,1fr))}
+    .grid-5{grid-template-columns:repeat(5,minmax(0,1fr))}
+
+    /* Likert */
+    .likert{width:100%;border-collapse:collapse}
+    .likert th,.likert td{border-bottom:1px solid #d1d5db;padding:10px}
+    .likert th{font-size:12px;color:#6b7280}
+    .likert .qcell{width:38%;border-right:1px solid #d1d5db}
+    .cell-btn{width:100%;border:none;background:none;cursor:pointer;padding:6px 0}
+    .cell-btn:hover{background:#f9fafb}
+
+    /* check-in-circle */
+    .radio{display:inline-block;width:18px;height:18px;border-radius:999px;border:2px solid #9ca3af;position:relative}
+    .radio.sel{border-color:#111827}
+    .radio.sel::after{content:"";position:absolute;left:4px;top:1px;width:6px;height:10px;border-right:2px solid #111827;border-bottom:2px solid #111827;transform:rotate(45deg)}
+
+    /* Heatmap */
+    :root{--cell:96px;--gap:12px}
+    .heatmap{display:grid;grid-template-columns:auto 1fr;gap:12px;margin-top:8px;align-items:start}
+    .y-wrap{display:flex;flex-direction:column;align-items:center}
+    .y-head{height:28px;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:2px}
+    .axis-title{font-size:12px;color:#111827;font-weight:800}
+    .axis-arrow{font-size:16px;color:#111827;font-weight:900;line-height:1}
+    .y-labels{display:flex;flex-direction:column;gap:var(--gap)}
+    .y-labels div{height:var(--cell);display:flex;align-items:center;justify-content:center;font-weight:800;color:#111827}
+
+    .x-labels{display:grid;grid-template-columns:repeat(5,1fr);gap:var(--gap);margin-top:6px;font-weight:800;color:#111827}
+    .x-labels div{text-align:center}
+    .x-footer{display:flex;justify-content:flex-end;gap:8px;align-items:center;margin-top:4px}
+
+    .tile{height:var(--cell);border:1px solid #d1d5db;border-radius:16px;display:flex;flex-direction:column;align-items:center;justify-content:center;background:#fff}
+    .tile.p0{background:#f3f4f6}
+    .tile.p2{background:#ffe4e6;border-color:#fb7185}
+    .tile.focus{background:#ef4444;border-color:#ef4444;color:#fff}
+    .tile.focus .small{color:#fff}
+    .big{font-size:32px;font-weight:900;line-height:1}
+
+    .card{border:1px solid #d1d5db;border-radius:16px;padding:16px}
+    .card.sel{border-color:#000;box-shadow:0 0 0 2px #000 inset;background:#f3f4f6}
+
+    .section{display:none}
+    .section.active{display:block}
+
+    textarea{width:100%;min-height:120px;border:1px solid #d1d5db;border-radius:12px;padding:10px;font-size:13px}
+  </style>
+</head>
+<body>
+<div class="container">
+  <h1>幸福の旅</h1>
+  <p class="small">あなたの幸福を「空間×時間」で可視化する人生地図</p>
+  <div class="progress"><div id="bar" class="bar"></div></div>
+
+  <section id="s0" class="section active">
+    <button class="btn primary" type="button" onclick="go(1)">はじめる</button>
+  </section>
+
+  <section id="s1" class="section">
+    <h2>これまで大切にしてきたことを教えてください（空間）</h2>
+    <div id="likertSpace"></div>
+    <h2>これまで大切にしてきたことを教えてください（時間）</h2>
+    <div id="likertTime"></div>
+    <div style="display:flex;justify-content:space-between;margin-top:12px">
+      <button class="btn" type="button" onclick="go(0)">戻る</button>
+      <button class="btn primary" id="to2" type="button" disabled onclick="go(2)">次へ</button>
+    </div>
+  </section>
+
+  <section id="s2" class="section">
+    <h2>あなたがもっとも大切にしているものを教えてください（空間）</h2>
+    <div class="grid grid-2" id="pickSpace"></div>
+    <div style="display:flex;justify-content:space-between;margin-top:12px">
+      <button class="btn" type="button" onclick="go(1)">戻る</button>
+      <button class="btn primary" id="to3" type="button" disabled onclick="go(3)">次へ</button>
+    </div>
+  </section>
+
+  <section id="s3" class="section">
+    <h2>あなたがもっとも大切にしているものを教えてください（時間）</h2>
+    <div class="grid grid-2" id="pickTime"></div>
+    <div style="display:flex;justify-content:space-between;margin-top:12px">
+      <button class="btn" type="button" onclick="go(2)">戻る</button>
+      <button class="btn primary" id="show" type="button" disabled onclick="showResult()">結果を見る</button>
+    </div>
+  </section>
+
+  <section id="s4" class="section">
+    <h2>結果１：広福スコア</h2>
+    <div class="card">
+      <div id="score"></div>
+      <div class="small" style="margin-top:6px">これは、あなたの幸福の広がりを示すものです。</div>
+    </div>
+
+    <h2>結果２：広福ヒートマップ</h2>
+    <div class="heatmap">
+      <div class="y-wrap">
+        <div class="y-head"><div class="axis-title">時間相</div><div class="axis-arrow">↑</div></div>
+        <div class="y-labels"><div>理</div><div>共</div><div>他</div><div>合</div><div>自</div></div>
+      </div>
+      <div>
+        <div class="grid grid-5" id="grid"></div>
+        <div class="x-labels"><div>瞬</div><div>進</div><div>頂</div><div>回</div><div>久</div></div>
+        <div class="x-footer"><span class="axis-arrow">→</span><span class="axis-title">空間相</span></div>
+      </div>
+    </div>
+
+    <h2>結果３：あなたのコア幸福</h2>
+    <div class="card" id="core"></div>
+
+    <h2 style="margin-top:20px">GPTに相談する（任意）</h2>
+    <div class="card">
+      <div class="small">この診断結果をもとに、ChatGPTに「人生地図の読み解き」と「次に広げる幸福の提案」を生成してもらえます（API連携なし／コピペ方式）。</div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px">
+        <button class="btn" type="button" onclick="copyGptPrompt()">プロンプトをコピー</button>
+        <button class="btn primary" type="button" onclick="openChatGPT()">ChatGPTを開く</button>
+      </div>
+      <div class="small" id="gptCopyStatus" style="margin-top:8px"></div>
+      <details style="margin-top:10px">
+        <summary class="small" style="cursor:pointer">プロンプトをここで確認</summary>
+        <textarea id="gptPromptBox" readonly></textarea>
+      </details>
+    </div>
+
+    <h2 style="margin-top:20px">多相幸福の旅</h2>
+    <div class="card" style="line-height:1.8">
+      <p>人は「幸福」と聞くと、一瞬の快楽や、目に見える成功を思い浮かべがちです。<br>
+      けれど、人生を振り返ると、幸福はもっと複雑で、<br>
+      時に静かに、時に他者との関係のなかで、<br>
+      ゆっくりと形を変えながら広がっていくものです。</p>
+      <p>この「人生地図」は、その幸福の生成過程を見える形にしたものです。<br>
+      縦軸は「空間」——自分から他者、社会、そして世界へ。<br>
+      横軸は「時間」——一瞬の喜びから、持続・永遠の平穏へ。</p>
+      <p>つまりこの地図は、「私の幸福が、どのように世界とつながっていくか」を描くフレームです。</p>
+      <p style="font-weight:800;margin:10px 0 6px">この「人生地図」をどう使うか</p>
+      <p>この一枚の図は、あなたの人生における幸福の広がりを見つめ、その次の一歩を描くための「地図」です。</p>
+    </div>
+
+    <div style="display:flex;gap:8px;margin-top:12px">
+      <button class="btn" type="button" onclick="go(3)">戻って見直す</button>
+      <button class="btn" type="button" onclick="resetAll()">最初から</button>
+    </div>
+  </section>
+</div>
+
+<script>
+'use strict';
+
+// ---------- Data ----------
+const spaceAxis=[
+  {k:'自',likert:'自分のために生きてきた',pick:'自分がよい状態である、うまくいっている'},
+  {k:'合',likert:'我を忘れて没入して生きてきた',pick:'自分が周囲に溶け込んで、うまくいっている'},
+  {k:'他',likert:'身近な人のために生きてきた',pick:'身近な人がよい状態である、うまくいっている'},
+  {k:'共',likert:'所属する社会のために生きてきた',pick:'あなたの社会やグループがよい状態である、うまくいっている'},
+  {k:'理',likert:'世界のため、原理を求めて生きてきた',pick:'世界がよい状態である、うまくいっている'},
+];
+const timeAxis=[
+  {k:'瞬',likert:'今が快適であるように生きてきた',pick:'今が快適である、心地よい'},
+  {k:'進',likert:'日々成長できるように生きてきた',pick:'日々成長している、充実している'},
+  {k:'頂',likert:'目標を達成できるように生きてきた',pick:'目標を達成する、頂点に至る'},
+  {k:'回',likert:'平穏が長くつづくように生きてきた',pick:'ずっと調和がとれている、平穏である'},
+  {k:'久',likert:'究極、永遠を探して生きてきた',pick:'究極の、永遠のゴールにたどり着く'},
+];
+
+// 上から：理 / 共 / 他 / 合 / 自、左から：瞬 / 進 / 頂 / 回 / 久
+const kanji=[
+  ['戯','学','顕','整','悟'],
+  ['祭','開','栄','役','和'],
+  ['触','与','結','恩','慈'],
+  ['溶','創','悦','継','愛'],
+  ['快','充','誇','覚','足'],
+];
+
+const coreText={
+  '快':'いま心地いい状態を最優先。疲労回復・ご褒美・小さな快の最適化。',
+  '充':'満たす・蓄える幸福。資産・スキル・経験を積み上げる実感が刺さる。',
+  '誇':'達成・勝利・誇り。結果で自分を証明し、称賛や格付けに燃える幸福。',
+  '覚':'保つ・整える幸福。ペース配分、健康、暮らしの安定を守るのが価値。',
+  '足':'満足・納得。大きな夢より「十分だ」と感じられるラインを大切にする。',
+  '溶':'溶ける幸福。境界が薄れ没入する、音・自然・創作・体験型に強い。',
+  '創':'生む幸福。アイデア→試作→発信の循環で自己効力感が上がるタイプ。',
+  '悦':'高揚の幸福。ピーク体験・非日常・熱狂で心拍が上がる瞬間が目的。',
+  '継':'受け継ぐ幸福。家族・文化・習慣・信頼を次へ渡すことに意味を置く。',
+  '愛':'愛する幸福。親密さ・ケア・関係の深さが人生の中心にくる。',
+  '触':'触れ合う幸福。会話・共感・手触りのある関係で安心が増える。',
+  '与':'与える幸福。支援・差し入れ・世話で自己肯定感が立ち上がる。',
+  '結':'関わる幸福。共同作業・推しコミュ・チームで「一体感」を取りにいく。',
+  '恩':'感謝の幸福。足るを知り、些細な恵みを味わえる心の状態が価値。',
+  '慈':'慈しむ幸福。弱者視点・倫理・いたわりで判断し、正しさに安心する。',
+  '祭':'集う幸福。場づくり・祝祭・コミュニティの熱量で満ちていく。',
+  '開':'育てる幸福。改善・成長・教育・仕組み化で人や組織を前に進める。',
+  '栄':'繁栄の幸福。自分だけでなく周囲も伸びる“勝ち筋”を作るのが快感。',
+  '役':'役割の幸福。任される・期待される・責任を果たすことで満ちる。',
+  '和':'調和の幸福。衝突回避、空気の安定、安心できる距離感を守る。',
+  '戯':'遊ぶ幸福。余白・好奇心・無目的な楽しさで回復するタイプ。',
+  '学':'学ぶ幸福。理解の快感、知的成長、体系化に幸福を置く。',
+  '顕':'兆しの幸福。可能性が立ち上がる瞬間、未来の手触りに賭ける。',
+  '整':'一貫性の幸福。習慣・ルール・自分の型を崩さず、淡々と整える。',
+  '悟':'悟りの幸福。理解の到達、執着を手放す感覚、心の整理がゴール。'
+};
+
+// ---------- State ----------
+let step=0;
+let ans={};
+let pickS=null; // 0..4（自→合→他→共→理）
+let pickT=null; // 0..4（瞬→進→頂→回→久）
+let lastResult=null;
+
+const $=q=>document.querySelector(q);
+const $$=q=>Array.from(document.querySelectorAll(q));
+
+function go(i){
+  $$('.section').forEach((s,j)=>s.classList.toggle('active',j===i));
+  step=i;
+  update();
+}
+
+function update(){
+  const done=Object.keys(ans).length + (pickS!=null?1:0) + (pickT!=null?1:0);
+  const total=spaceAxis.length + timeAxis.length + 2;
+  $('#bar').style.width = Math.round(done/total*100) + '%';
+
+  $('#to2').disabled = !(spaceAxis.every(a=>ans[a.k]) && timeAxis.every(a=>ans[a.k]));
+  $('#to3').disabled = (pickS==null);
+  $('#show').disabled = (pickT==null);
+}
+
+// ---------- Render Likert ----------
+function renderLikert(containerId, axis){
+  let h='';
+  h+='<table class="likert">';
+  h+='<thead><tr><th></th><th>全く</th><th>あまり</th><th>どちら</th><th>やや</th><th>とても</th></tr></thead>';
+  h+='<tbody>';
+
+  axis.forEach(a=>{
+    h+='<tr>';
+    h+='<td class="qcell">'+escapeHtml(a.likert)+'</td>';
+    [1,2,3,4,5].forEach(v=>{
+      const sel = (ans[a.k]===v);
+      const radioClass = sel ? 'radio sel' : 'radio';
+      h+='<td>';
+      h+='<button class="cell-btn" type="button" data-key="'+a.k+'" data-v="'+v+'">';
+      h+='<span class="'+radioClass+'"></span>';
+      h+='</button>';
+      h+='</td>';
+    });
+    h+='</tr>';
+  });
+
+  h+='</tbody></table>';
+  $(containerId).innerHTML = h;
+
+  // イベントを後付け（onclick文字列を避ける：プレビュー環境のパース事故を回避）
+  $(containerId).querySelectorAll('button.cell-btn').forEach(btn=>{
+    btn.addEventListener('click', ()=>{
+      const k = btn.getAttribute('data-key');
+      const v = parseInt(btn.getAttribute('data-v'), 10);
+      ans[k] = v;
+      renderLikert(containerId, axis);
+      update();
+    });
+  });
+}
+
+// ---------- Render Pick ----------
+function renderPick(containerId, axis, selectedIndex, setFn){
+  const m=$(containerId);
+  m.innerHTML='';
+  axis.forEach((a,i)=>{
+    const d=document.createElement('div');
+    d.className='card' + (selectedIndex===i ? ' sel' : '');
+    const p=document.createElement('div');
+    p.className='small';
+    p.textContent=a.pick;
+    d.appendChild(p);
+    d.addEventListener('click', ()=>{
+      setFn(i);
+      renderPick(containerId, axis, i, setFn);
+      update();
+    });
+    m.appendChild(d);
+  });
+}
+
+// ---------- Result ----------
+function showResult(){
+  const M=[...Array(5)].map(()=>Array(5).fill(0));
+
+  // 行加点（空間）: ans[空間] >=4 なら該当行に +1（全列）
+  spaceAxis.forEach((a,ri)=>{
+    if ((ans[a.k]||0) >= 4) {
+      for (let c=0;c<5;c++) M[4-ri][c] += 1;
+    }
+  });
+
+  // 列加点（時間）: ans[時間] >=4 なら該当列に +1（全行）
+  timeAxis.forEach((a,ci)=>{
+    if ((ans[a.k]||0) >= 4) {
+      for (let r=0;r<5;r++) M[r][ci] += 1;
+    }
+  });
+
+  const fr = 4 - pickS;
+  const fc = pickT;
+
+  let coloredCount=0;
+  for (let r=0;r<5;r++){
+    for (let c=0;c<5;c++){
+      const isFocus = (r===fr && c===fc);
+      const isPink = (M[r][c] >= 2);
+      if (isFocus || isPink) coloredCount += 1;
+    }
+  }
+
+  $('#score').innerHTML =
+    '<span style="font-size:48px;font-weight:900;color:#ef4444">'+coloredCount+'</span>'+
+    '<span style="font-size:18px;font-weight:800;color:#111827"> / 25</span>';
+
+  const rows=['理','共','他','合','自'];
+  const cols=['瞬','進','頂','回','久'];
+
+  const g=$('#grid');
+  g.innerHTML='';
+  for (let r=0;r<5;r++){
+    for (let c=0;c<5;c++){
+      const cls = (M[r][c] >= 2) ? 'p2' : 'p0';
+      const isFocus = (r===fr && c===fc);
+      const d=document.createElement('div');
+      d.className='tile ' + (isFocus ? 'focus' : cls);
+
+      const b=document.createElement('div');
+      b.className='big';
+      b.textContent = kanji[r][c];
+
+      const s=document.createElement('div');
+      s.className='small';
+      s.textContent = '('+cols[c]+' × '+rows[r]+')';
+
+      d.appendChild(b);
+      d.appendChild(s);
+      g.appendChild(d);
+    }
+  }
+
+  const coreKanji = kanji[fr][fc];
+  $('#core').innerHTML =
+    '<div class="big">'+coreKanji+'</div>'+
+    '<div class="small" style="margin-top:6px;line-height:1.7;color:#111827">'+escapeHtml(coreText[coreKanji]||'')+'</div>';
+
+  // lastResult（GPT用）
+  lastResult = {
+    coloredCount,
+    focus: { r: fr, c: fc },
+    coreKanji,
+    coreRow: rows[fr],
+    coreCol: cols[fc],
+    picks: {
+      space: spaceAxis[pickS]?.k || '',
+      time: timeAxis[pickT]?.k || '',
+      spaceText: spaceAxis[pickS]?.pick || '',
+      timeText: timeAxis[pickT]?.pick || ''
+    },
+    likert: {
+      space: Object.fromEntries(spaceAxis.map(a=>[a.k, ans[a.k]||0])),
+      time: Object.fromEntries(timeAxis.map(a=>[a.k, ans[a.k]||0]))
+    },
+    pinkCells: (()=>{
+      const out=[];
+      for (let r=0;r<5;r++) for (let c=0;c<5;c++) if (M[r][c] >= 2) out.push({r,c,kanji:kanji[r][c],row:rows[r],col:cols[c],score:M[r][c]});
+      return out;
+    })(),
+    rowStrength: (()=>{
+      // 行の加点回数は M[r][0] を見る（同じ行は全列同じ分だけ+される）
+      const out={};
+      for (let r=0;r<5;r++) out[rows[r]] = M[r][0];
+      return out;
+    })(),
+    colStrength: (()=>{
+      const out={};
+      for (let c=0;c<5;c++) out[cols[c]] = M[0][c];
+      return out;
+    })()
+  };
+
+  // GPTプロンプト欄に反映
+  const box = $('#gptPromptBox');
+  if (box) box.value = buildGptPrompt();
+
+  go(4);
+}
+
+function resetAll(){
+  step=0;
+  ans={};
+  pickS=null;
+  pickT=null;
+  lastResult=null;
+  renderLikert('#likertSpace', spaceAxis);
+  renderLikert('#likertTime', timeAxis);
+  renderPick('#pickSpace', spaceAxis, pickS, i=>{pickS=i;});
+  renderPick('#pickTime', timeAxis, pickT, i=>{pickT=i;});
+  $('#score').innerHTML='';
+  $('#grid').innerHTML='';
+  $('#core').innerHTML='';
+  const status=$('#gptCopyStatus');
+  if (status) status.textContent='';
+  const box=$('#gptPromptBox');
+  if (box) box.value='';
+  go(0);
+}
+
+// ---------- GPT helpers（API連携なし：コピペ方式） ----------
+function buildGptPrompt(){
+  if (!lastResult) return '（結果がまだありません。先に診断を完了してください）';
+  const lr = lastResult;
+  const core = lr.coreKanji;
+  const coreDesc = coreText[core] || '';
+
+  const rowsOrder = ['理','共','他','合','自'];
+  const colsOrder = ['瞬','進','頂','回','久'];
+
+  const pinkList = (lr.pinkCells || [])
+    .slice(0, 25)
+    .map(x => '- ' + x.kanji + '（' + x.col + '×' + x.row + '）')
+    .join('\n');
+
+  const rowStrength = rowsOrder.map(r => r + ':' + (lr.rowStrength?.[r] ?? 0)).join(' / ');
+  const colStrength = colsOrder.map(c => c + ':' + (lr.colStrength?.[c] ?? 0)).join(' / ');
+
+  // 5x5の地図（上から理→自、左から瞬→久）
+  const gridLines = [
+    '      ' + colsOrder.join('  '),
+    ...rowsOrder.map((r,ri)=> r + '  ' + kanji[ri].join('  '))
+  ].join('\n');
+
+  const lines = [
+    'あなたは、松村有晃による独自フレームワーク「多相観・人生地図（25相）」の読解補助者です。',
+    'このフレームは価値判断装置ではなく、単一軸で人を評価せず、多相的に理解・診断・運用するための地図です。',
+    '',
+    '【役割】',
+    'あなたの役割は、評価・分類・正解提示ではなく、',
+    '「どの相が、どの強度で立っているか／偏っているか／どう接続しうるか」を、地図に沿って言語化することです。',
+    '',
+    '【重要な思想的制約（最優先）】',
+    '- 特定の相を“正解”扱いしない（高次相=偉い／低次相=ダメ、を禁止）',
+    '- 「あなたは◯◯タイプ」と断定しない',
+    '- すべて「現在は◯◯相が強く、△△相との接続余地がある」という関係表現で書く',
+    '- 医療・診断・人格決めつけをしない／説教調にしない',
+    '',
+    '【人生地図の定義（運用ルール）】',
+    '1) 5×5。行（上→下）= 理 / 共 / 他 / 合 / 自。列（左→右）= 瞬 / 進 / 頂 / 回 / 久。',
+    '2) 色の意味：灰=0〜1点（未点灯）／ピンク=2点以上（点灯帯）／赤=コア幸福（現在地）。',
+    '3) 広福スコア（coloredCount/25）は、ピンク＋赤のセル数。多いほど多相的に幸福を味わう手札がある。',
+    '4) 提案の目的は「赤セルの否定」ではなく「接続による広がり」。',
+    '5) 提案ルール：次の一歩は赤セルの近傍（上下左右）→距離2→同じ行/列の未点灯（灰）から選ぶ。',
+    '',
+    '【25セル配置】（行＝理→自、列＝瞬→久）',
+    gridLines,
+    '',
+    '【診断結果】',
+    '- 広福スコア: ' + lr.coloredCount + '/25',
+    '- コア幸福（赤セル）: ' + core + '（' + lr.coreCol + '×' + lr.coreRow + '）',
+    '- コア幸福の説明: ' + coreDesc,
+    '- ピンクセル（2点以上）: ',
+    (pinkList || '（なし）'),
+    '- 行の強さ（理→自）: ' + rowStrength,
+    '- 列の強さ（瞬→久）: ' + colStrength,
+    '- 相対選択（空間）: ' + lr.picks.space + ' / ' + lr.picks.spaceText,
+    '- 相対選択（時間）: ' + lr.picks.time + ' / ' + lr.picks.timeText,
+    '- リッカート（空間）: ' + JSON.stringify(lr.likert.space),
+    '- リッカート（時間）: ' + JSON.stringify(lr.likert.time),
+    '',
+    '【出力フォーマット（必ずこの見出し順で）】',
+    'A) 人生地図の要約（150〜250字）',
+    '   - 「立っている相／偏り／接続の状態」を関係表現で。',
+    'B) いま立っている相（3点）',
+    '   - 赤＋ピンクを根拠に。根拠セルを「漢字（列×行）」で併記。',
+    'C) 次に“接続可能な相”を1つ提案（1セルだけ）',
+    '   - 原則：赤の近傍（上下左右）から。セルは「漢字（列×行）」で明記。',
+    '   - 理由：地図構造（近傍・同じ行/列・未点灯・点灯帯）で説明。',
+    'D) 接続を試すための小さな工夫（5つ）',
+    '   - 成功や達成を目的にしない。「試す／触れる／観察する」レベルで具体化。',
+    '   - 時間帯/頻度/場所/相手がイメージできる粒度で。',
+    'E) 最後に一言（20字以内）',
+    '',
+    'トーン：現実的で優しい。短文中心。'
+  ];
+
+  return lines.join('\n');
+}
+
+async function copyGptPrompt(){
+  const status = $('#gptCopyStatus');
+  const text = buildGptPrompt();
+  const box = $('#gptPromptBox');
+  if (box) box.value = text;
+
+  try {
+    await navigator.clipboard.writeText(text);
+    if (status) status.textContent = 'コピーしました。ChatGPTを開いて貼り付けてください。';
+  } catch (e) {
+    // fallback
+    const ta=document.createElement('textarea');
+    ta.value=text;
+    ta.style.position='fixed';
+    ta.style.left='-9999px';
+    document.body.appendChild(ta);
+    ta.select();
+    try {
+      document.execCommand('copy');
+      if (status) status.textContent = 'コピーしました（互換モード）。ChatGPTを開いて貼り付けてください。';
+    } catch (e2) {
+      if (status) status.textContent = 'コピーに失敗しました。ブラウザの制限かもしれません。';
+    }
+    document.body.removeChild(ta);
+  }
+}
+
+function openChatGPT(){
+  window.open('https://chat.openai.com/', '_blank');
+}
+
+function escapeHtml(s){
+  return String(s)
+    .replace(/&/g,'&amp;')
+    .replace(/</g,'&lt;')
+    .replace(/>/g,'&gt;')
+    .replace(/"/g,'&quot;')
+    .replace(/'/g,'&#39;');
+}
+
+// ---------- Init ----------
+renderLikert('#likertSpace', spaceAxis);
+renderLikert('#likertTime', timeAxis);
+renderPick('#pickSpace', spaceAxis, pickS, i=>{pickS=i;});
+renderPick('#pickTime', timeAxis, pickT, i=>{pickT=i;});
+update();
+
+// ---------- Tests ----------
+console.assert(spaceAxis.length===5,'spaceAxis length');
+console.assert(timeAxis.length===5,'timeAxis length');
+console.assert(kanji.length===5 && kanji.every(r=>r.length===5),'kanji 5x5');
+console.assert(Object.keys(coreText).length===25,'coreText 25');
+</script>
+</body>
+</html>
